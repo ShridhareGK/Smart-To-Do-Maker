@@ -14,13 +14,13 @@ public class TaskApi {
 
     public static void main(String[] args) throws IOException {
 
-       int port = Integer.parseInt(
-    System.getenv().getOrDefault("PORT", "8080")
-);
+        int port = Integer.parseInt(
+            System.getenv().getOrDefault("PORT", "8080")
+        );
 
-HttpServer server = HttpServer.create(
-    new InetSocketAddress(port), 0
-);
+        HttpServer server = HttpServer.create(
+            new InetSocketAddress(port), 0
+        );
 
         server.createContext("/tasks", exchange -> {
 
@@ -48,7 +48,6 @@ HttpServer server = HttpServer.create(
 
             try {
 
-                // VIEW TASKS
                 if (method.equals("GET") && path.equals("/tasks")) {
 
                     StringBuilder json = new StringBuilder("[");
@@ -77,7 +76,6 @@ HttpServer server = HttpServer.create(
                     sendResponse(exchange, 200, json.toString());
                 }
 
-                // ADD TASK
                 else if (method.equals("POST") && path.equals("/tasks")) {
 
                     String body = new String(
@@ -113,7 +111,6 @@ HttpServer server = HttpServer.create(
                         "{\"message\":\"Task added successfully!\"}");
                 }
 
-                // COMPLETE TASK
                 else if (method.equals("PUT") && path.matches("/tasks/\\d+/complete")) {
 
                     int id = Integer.parseInt(
@@ -126,7 +123,6 @@ HttpServer server = HttpServer.create(
                         "{\"message\":\"Task completed!\"}");
                 }
 
-                // DELETE TASK
                 else if (method.equals("DELETE") && path.matches("/tasks/\\d+")) {
 
                     int id = Integer.parseInt(
@@ -155,10 +151,9 @@ HttpServer server = HttpServer.create(
 
         server.start();
 
-       System.out.println("Java Task API started on port " + port);
+        System.out.println("Java Task API started on port " + port);
     }
 
-    // Send response
     private static void sendResponse(
         HttpExchange exchange, int status, String response
     ) throws IOException {
@@ -175,7 +170,6 @@ HttpServer server = HttpServer.create(
         exchange.close();
     }
 
-    // Read form data
     private static Map<String, String> parseForm(String body) {
 
         Map<String, String> data = new HashMap<>();
@@ -196,7 +190,6 @@ HttpServer server = HttpServer.create(
         return data;
     }
 
-    // Escape JSON text
     private static String escape(String text) {
 
         return text.replace("\\", "\\\\")
