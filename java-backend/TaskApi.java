@@ -108,7 +108,7 @@ public class TaskApi {
                     manager.addTask(task);
 
                     sendResponse(exchange, 201,
-                        "{\"message\":\"Task added successfully!\"}");
+    "{\"message\":\"Task added successfully!\",\"id\":" + id + "}");
                 }
 
                 else if (method.equals("PUT") && path.matches("/tasks/\\d+/complete")) {
