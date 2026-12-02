@@ -9,6 +9,7 @@ import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip,
   BarChart, Bar, XAxis, YAxis, CartesianGrid, AreaChart, Area
 } from 'recharts';
+const API_BASE_URL = "https://smart-to-do-backend-6lih.onrender.com";
 
 // Simple web audio tone generator for audio feedback without external assets
 const playSound = (type, enabled = true) => {
@@ -210,6 +211,42 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('smart_todo_tasks', JSON.stringify(tasks));
   }, [tasks]);
+  useEffect(() => {
+  const loadTasksFromBackend = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/tasks`);
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch tasks');
+      }
+
+      const backendTasks = await response.json();
+
+      // Keep existing local tasks if the backend is empty.
+      if (backendTasks.length > 0) {
+        const formattedTasks = backendTasks.map((task, index) => ({
+          id: Date.now() + index,
+          serverId: task.id,
+          title: task.description || task.title,
+          cleanTitle: task.title,
+          priority: task.priority,
+          category: 'General',
+          dueDate: new Date().toISOString().split('T')[0],
+          estimatedTime: task.estimatedTime,
+          completed: task.completed,
+          createdAt: new Date().toISOString(),
+          subtasks: []
+        }));
+
+        setTasks(formattedTasks);
+      }
+    } catch (error) {
+      console.error('Backend connection error:', error);
+    }
+  };
+
+  loadTasksFromBackend();
+}, []);
 
   // Focus Timer effect
   useEffect(() => {
@@ -226,13 +263,36 @@ export default function App() {
     return () => clearInterval(interval);
   }, [isTimerRunning, timerSecondsLeft, soundEnabled]);
 
-  const handleAddTask = (e) => {
-    e?.preventDefault();
-    if (!inputVal.trim()) return;
+  const handleAddTask = async (e) => {
+  e?.preventDefault();
+  if (!inputVal.trim()) return;
 
-    const parsed = parseSmartTask(inputVal);
+  const parsed = parseSmartTask(inputVal);
+
+  const formData = new URLSearchParams();
+  formData.append('title', parsed.title);
+  formData.append('description', inputVal);
+  formData.append('priority', parsed.priority);
+  formData.append('estimatedTime', String(parsed.estimatedTime));
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: formData.toString()
+    });
+
+    if (!response.ok) {
+      throw new Error('Could not save task to backend');
+    }
+
+    const result = await response.json();
+
     const newTask = {
       id: Date.now(),
+      serverId: result.id,
       title: inputVal,
       cleanTitle: parsed.title,
       priority: parsed.priority,
@@ -244,30 +304,79 @@ export default function App() {
       subtasks: parsed.subtasks
     };
 
-    setTasks([newTask, ...tasks]);
+    setTasks(prevTasks => [newTask, ...prevTasks]);
     setInputVal('');
     playSound('add', soundEnabled);
-  };
 
-  const toggleTaskCompletion = (id) => {
-    setTasks(tasks.map(task => {
-      if (task.id === id) {
-        const nextState = !task.completed;
-        if (nextState) playSound('complete', soundEnabled);
-        return { ...task, completed: nextState };
+  } catch (error) {
+    console.error('Backend error:', error);
+    alert('Unable to save task. Please check your backend connection.');
+  }
+};
+
+  const toggleTaskCompletion = async (id) => {
+  const task = tasks.find(t => t.id === id);
+  if (!task) return;
+
+  const nextState = !task.completed;
+
+  try {
+    // Update the Java backend if this task has a backend ID.
+    if (task.serverId) {
+      const response = await fetch(
+        `${API_BASE_URL}/tasks/${task.serverId}/complete`,
+        { method: 'PUT' }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to update task completion');
       }
-      return task;
-    }));
-  };
+    }
 
-  const deleteTask = (id) => {
-    setTasks(tasks.filter(t => t.id !== id));
+    setTasks(prevTasks =>
+      prevTasks.map(t =>
+        t.id === id ? { ...t, completed: nextState } : t
+      )
+    );
+
+    if (nextState) playSound('complete', soundEnabled);
+
+  } catch (error) {
+    console.error('Completion update error:', error);
+    alert('Unable to update task in the backend.');
+  }
+};
+
+  const deleteTask = async (id) => {
+  const task = tasks.find(t => t.id === id);
+  if (!task) return;
+
+  try {
+    if (task.serverId) {
+      const response = await fetch(
+        `${API_BASE_URL}/tasks/${task.serverId}`,
+        { method: 'DELETE' }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to delete task');
+      }
+    }
+
+    setTasks(prevTasks => prevTasks.filter(t => t.id !== id));
+
     playSound('delete', soundEnabled);
+
     if (activeTimerTaskId === id) {
       setIsTimerRunning(false);
       setActiveTimerTaskId(null);
     }
-  };
+
+  } catch (error) {
+    console.error('Delete error:', error);
+    alert('Unable to delete task from the backend.');
+  }
+};
 
   const toggleSubtask = (taskId, subtaskId) => {
     setTasks(tasks.map(task => {
